@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Gadget Hub - SOC Demo</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+
+<body>
+
+    <!-- Navbar -->
+    <nav class="navbar">
+        <a href="/" class="navbar-brand">
+            <div class="logo">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+                </svg>
+            </div>
+            The Gadget Hub
+        </a>
+        <span class="navbar-badge">CSE5013 - Service Oriented Computing</span>
+    </nav>
+
+    <!-- Tab Navigation -->
+    <div class="tab-nav">
+        <button class="tab-btn active" onclick="switchTab('order', this)">Place Order</button>
+        <button class="tab-btn" onclick="switchTab('history', this)">Order History</button>
+        <button class="tab-btn" onclick="switchTab('architecture', this)">Architecture</button>
+    </div>
+
+    <!-- TAB 1: Place Order -->
+    <div id="tab-order" class="tab-content active">
+        <div class="section-header">
+            <h2>Place a New Order</h2>
+            <p>Select products, enter your details, and we will find the best distributor for you.</p>
+        </div>
+
+        <div class="order-layout">
+            <!-- Left: Form + Products -->
+            <div>
+                <!-- Customer Info -->
+                <div class="card" style="margin-bottom: 1.5rem;">
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                        <div class="form-group" style="margin-bottom:0">
+                            <label>Customer Name</label>
+                            <input type="text" id="customerName" class="form-control" value="Jane Doe"
+                                placeholder="Enter your name">
+                        </div>
+                        <div class="form-group" style="margin-bottom:0">
+                            <label>Email Address</label>
+                            <input type="email" id="customerEmail" class="form-control" value="jane@example.com"
+                                placeholder="Enter email">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Product Selection -->
+                <div class="card">
+                    <label
+                        style="font-size:0.8125rem; font-weight:600; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:1rem; display:block; color: var(--text);">
+                        Select Products
+                    </label>
+                    <div class="product-grid" id="productGrid">
+                        {% for p in products %}
+                        <div class="product-card" data-id="{{ p.id }}" data-name="{{ p.name }}"
+                            data-price="{{ p.price }}" onclick="toggleProduct(this)">
+                            <div class="check">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="white"
+                                    stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                                    <polyline points="20 6 9 17 4 12" />
+                                </svg>
+                            </div>
+                            <div class="product-icon icon-{{ p.icon }}"></div>
+                            <div class="category">{{ p.category }}</div>
+                            <div class="name">{{ p.name }}</div>
+                            <div class="price">LKR {{ "{:,.2f}".format(p.price) }}</div>
+                            <div class="qty-control">
+                                <button class="qty-btn"
+                                    onclick="event.stopPropagation(); changeQty(this, -1)">-</button>
+                                <span class="qty-display">1</span>
+                                <button class="qty-btn" onclick="event.stopPropagation(); changeQty(this, 1)">+</button>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right: Order Summary -->
+            <div class="card order-summary">
+                <div class="summary-title">Order Summary</div>
+                <div id="summaryItems">
+                    <div class="empty-state" style="padding: 2rem 0;">
+                        <div class="icon-placeholder">
+                            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="1.5">
+                                <circle cx="9" cy="21" r="1" />
+                                <circle cx="20" cy="21" r="1" />
+                                <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
+                            </svg>
+                        </div>
+                        <p>No products selected yet.<br>Click a product to add it.</p>
+                    </div>
+                </div>
+                <div id="summaryTotal" style="display:none;">
+                    <div class="summary-total">
+                        <span>Estimated Total</span>
+                        <span id="totalPrice">LKR 0.00</span>
+                    </div>
+                </div>
+
+                <button id="orderBtn" class="btn btn-primary" onclick="placeOrder()" disabled>
+                    Place Order and Compare Distributors
+                </button>
+
+                <div id="orderError" class="alert alert-error"></div>
+            </div>
+        </div>
+
+        <!-- Results Panel -->
+        <div id="resultPanel" class="result-panel">
+            <div class="result-header">
+                <div class="icon-circle success">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="20 6 9 17 4 12" />
+                    </svg>
+                </div>
+                <div>
+                    <h2>Order Confirmed</h2>
+                    <p id="resultSubtitle"></p>
+                </div>
+            </div>
+
+            <div class="info-grid" id="resultInfo"></div>
+
+            <div class="card" style="margin-top: 1.5rem;">
+                <h3 style="margin-bottom: 1rem; font-size: 1rem;">Distributor Comparison</h3>
+                <table class="comparison-table">
+                    <thead>
+                        <tr>
+                            <th>Distributor</th>
+                            <th>Total Price</th>
+                            <th>Delivery</th>
+                            <th>Availability</th>
+                            <th>Score</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody id="comparisonBody"></tbody>
+                </table>
+                <p id="selectionReason" style="margin-top: 1rem; font-size: 0.8rem; color: var(--text-secondary);"></p>
+            </div>
+        </div>
+    </div>
+
+    <!-- TAB 2: Order History -->
+    <div id="tab-history" class="tab-content">
+        <div class="section-header" style="display:flex; justify-content:space-between; align-items:center;">
+            <div>
+                <h2>Order History</h2>
+                <p>All orders placed through the system.</p>
+            </div>
+            <button class="btn btn-secondary" onclick="loadOrders()">Refresh</button>
+        </div>
+
+        <div class="card">
+            <table class="orders-table">
+                <thead>
+                    <tr>
+                        <th>Order ID</th>
+                        <th>Customer</th>
+                        <th>Distributor</th>
+                        <th>Total</th>
+                        <th>Status</th>
+                        <th>Date</th>
+                    </tr>
+                </thead>
+                <tbody id="ordersBody">
+                    <tr>
+                        <td colspan="6" class="empty-state">
+                            <p>No orders yet.</p>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- TAB 3: Architecture -->
+    <div id="tab-architecture" class="tab-content">
+        <div class="section-header">
+            <h2>System Architecture</h2>
+            <p>Service-Oriented Architecture (SOA) with 6 independent Flask microservices.</p>
+        </div>
+
+        <div class="info-grid">
+            <div class="info-card">
+                <div class="label">Total Services</div>
+                <div class="value">6</div>
+                <div class="sub">Independent Flask apps</div>
+            </div>
+            <div class="info-card">
+                <div class="label">Communication</div>
+                <div class="value">REST</div>
+                <div class="sub">HTTP/JSON between services</div>
+            </div>
+            <div class="info-card">
+                <div class="label">Database</div>
+                <div class="value">SQLite</div>
+                <div class="sub">5 tables, file-based</div>
+            </div>
+        </div>
+
+        <div class="card" style="margin-top: 1.5rem;">
+            <h3 style="margin-bottom: 1rem;">Service Map</h3>
+            <table class="orders-table">
+                <thead>
+                    <tr>
+                        <th>Service</th>
+                        <th>Port</th>
+                        <th>Role</th>
+                        <th>Type</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>Order Service</strong></td>
+                        <td>5001</td>
+                        <td>Main orchestrator</td>
+                        <td><span class="badge badge-success">Core</span></td>
+                    </tr>
+                    <tr>
+                        <td><strong>Quotation Service</strong></td>
+                        <td>5002</td>
+                        <td>Aggregates distributor quotes</td>
+                        <td><span class="badge badge-success">Core</span></td>
+                    </tr>
+                    <tr>
+                        <td>TechWorld</td>
+                        <td>5003</td>
+                        <td>Cheapest prices, slower delivery</td>
+                        <td><span class="badge badge-primary">Distributor</span></td>
+                    </tr>
+                    <tr>
+                        <td>ElectroCom</td>
+                        <td>5004</td>
+                        <td>Mid-priced, fastest delivery</td>
+                        <td><span class="badge badge-primary">Distributor</span></td>
+                    </tr>
+                    <tr>
+                        <td>Gadget Central</td>
+                        <td>5005</td>
+                        <td>Most stock, moderate pricing</td>
+                        <td><span class="badge badge-primary">Distributor</span></td>
+                    </tr>
+                    <tr>
+                        <td>Notification Service</td>
+                        <td>5006</td>
+                        <td>Email confirmations</td>
+                        <td><span class="badge badge-success">Core</span></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="arch-banner">
+            <strong>Order Flow</strong>
+            <div class="flow">
+                <span class="node">Web Client</span>
+                <span class="arrow">&rarr;</span>
+                <span class="node">Order Service (:5001)</span>
+                <span class="arrow">&rarr;</span>
+                <span class="node">Quotation Service (:5002)</span>
+                <span class="arrow">&rarr;</span>
+                <span class="node">Distributors (:5003-5005)</span>
+            </div>
+            <div class="flow" style="margin-top: 6px;">
+                <span class="node">Order Service (:5001)</span>
+                <span class="arrow">&rarr;</span>
+                <span class="node">SQLite Database</span>
+                <span class="arrow">&rarr;</span>
+                <span class="node">Notification Service (:5006)</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- JavaScript -->
+    <script>
+        // Tab switching
+        function switchTab(name, btn) {
+            document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById('tab-' + name).classList.add('active');
+            btn.classList.add('active');
+            if (name === 'history') loadOrders();
+        }
+
+        // Format currency
+        function formatLKR(amount) {
+            return 'LKR ' + Number(amount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+
+        // Product selection
+        const selectedProducts = {};
+
+        function toggleProduct(card) {
+            const id = card.dataset.id;
+            if (selectedProducts[id]) {
+                delete selectedProducts[id];
+                card.classList.remove('selected');
+            } else {
+                selectedProducts[id] = {
+                    product_id: id,
+                    product_name: card.dataset.name,
+                    quantity: 1,
+                    price: parseFloat(card.dataset.price)
+                };
+                card.classList.add('selected');
+                card.querySelector('.qty-display').textContent = '1';
+            }
+            updateSummary();
+        }
+
+        function changeQty(btn, delta) {
+            const card = btn.closest('.product-card');
+            const id = card.dataset.id;
+            if (!selectedProducts[id]) return;
+
+            const display = card.querySelector('.qty-display');
+            let qty = selectedProducts[id].quantity + delta;
+            if (qty < 1) qty = 1;
+            if (qty > 50) qty = 50;
+
+            selectedProducts[id].quantity = qty;
+            display.textContent = qty;
+            updateSummary();
+        }
+
+        function updateSummary() {
+            const items = Object.values(selectedProducts);
+            const container = document.getElementById('summaryItems');
+            const totalDiv = document.getElementById('summaryTotal');
+            const btn = document.getElementById('orderBtn');
+
+            if (items.length === 0) {
+                container.innerHTML = '<div class="empty-state" style="padding:2rem 0;"><div class="icon-placeholder"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg></div><p>No products selected yet.<br>Click a product to add it.</p></div>';
+                totalDiv.style.display = 'none';
+                btn.disabled = true;
+                return;
+            }
+
+            let html = '';
+            let total = 0;
+            items.forEach(item => {
+                const subtotal = item.price * item.quantity;
+                total += subtotal;
+                html += '<div class="summary-item"><span class="item-name">' + item.product_name + ' x ' + item.quantity + '</span><span class="item-value">' + formatLKR(subtotal) + '</span></div>';
+            });
+
+            container.innerHTML = html;
+            document.getElementById('totalPrice').textContent = formatLKR(total);
+            totalDiv.style.display = 'block';
+            btn.disabled = false;
+        }
+
+        // Place Order
+        async function placeOrder() {
+            const name = document.getElementById('customerName').value.trim();
+            const email = document.getElementById('customerEmail').value.trim();
+            const errorDiv = document.getElementById('orderError');
+
+            if (!name || !email) {
+                errorDiv.textContent = 'Please enter your name and email.';
+                errorDiv.classList.add('show');
+                return;
+            }
+
+            const items = Object.values(selectedProducts).map(p => ({
+                product_id: p.product_id,
+                product_name: p.product_name,
+                quantity: p.quantity
+            }));
+
+            if (items.length === 0) {
+                errorDiv.textContent = 'Please select at least one product.';
+                errorDiv.classList.add('show');
+                return;
+            }
+
+            errorDiv.classList.remove('show');
+            const btn = document.getElementById('orderBtn');
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner"></span> Comparing distributors...';
+
+            try {
+                const resp = await fetch('/api/place-order', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ customer_name: name, customer_email: email, items: items })
+                });
+                const data = await resp.json();
+
+                if (resp.ok) {
+                    showResult(data);
+                } else {
+                    errorDiv.textContent = data.error || 'Order failed. Check if all services are running.';
+                    errorDiv.classList.add('show');
+                }
+            } catch (e) {
+                errorDiv.textContent = 'Cannot connect to server. Make sure all services are running.';
+                errorDiv.classList.add('show');
+            }
+
+            btn.disabled = false;
+            btn.innerHTML = 'Place Order and Compare Distributors';
+        }
+
+        // Show Result
+        function showResult(data) {
+            const panel = document.getElementById('resultPanel');
+            document.getElementById('resultSubtitle').textContent =
+                'Order ' + data.order_id + ' - ' + data.customer_name + ' (' + data.customer_email + ')';
+
+            // Info cards
+            document.getElementById('resultInfo').innerHTML =
+                '<div class="info-card"><div class="label">Total Amount</div><div class="value" style="color: var(--primary);">' + formatLKR(data.total_amount) + '</div><div class="sub">' + data.items.length + ' item(s)</div></div>' +
+                '<div class="info-card"><div class="label">Selected Distributor</div><div class="value" style="color: var(--success);">' + data.selected_distributor + '</div><div class="sub">Best score from weighted comparison</div></div>' +
+                '<div class="info-card"><div class="label">Est. Delivery</div><div class="value">' + data.estimated_delivery_days + ' day(s)</div><div class="sub">From ' + data.selected_distributor + '</div></div>';
+
+            // Comparison table
+            if (data.comparison && data.comparison.all_quotations) {
+                let rows = '';
+                data.comparison.all_quotations.forEach(function (q) {
+                    const isWinner = q.distributor === data.selected_distributor;
+                    rows += '<tr class="' + (isWinner ? 'winner' : '') + '">' +
+                        '<td>' + (isWinner ? '<strong>' : '') + q.distributor + (isWinner ? '</strong>' : '') + '</td>' +
+                        '<td>' + formatLKR(q.total_price) + '</td>' +
+                        '<td>' + q.estimated_delivery_days + ' day(s)</td>' +
+                        '<td>' + q.available_items + '/' + q.total_items + '</td>' +
+                        '<td><div style="display:flex;align-items:center;gap:8px;"><div class="score-bar"><div class="fill" style="width:' + q.total_score + '%"></div></div><strong>' + q.total_score + '</strong></div></td>' +
+                        '<td>' + (isWinner ? '<span class="badge badge-success">Selected</span>' : '') + '</td>' +
+                        '</tr>';
+                });
+                document.getElementById('comparisonBody').innerHTML = rows;
+                document.getElementById('selectionReason').textContent = data.comparison.selection_reason;
+            }
+
+            panel.classList.add('show');
+            panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        // Load Orders
+        async function loadOrders() {
+            try {
+                const resp = await fetch('/api/orders');
+                const orders = await resp.json();
+                const body = document.getElementById('ordersBody');
+
+                if (Array.isArray(orders) && orders.length > 0) {
+                    body.innerHTML = orders.map(function (o) {
+                        return '<tr>' +
+                            '<td><strong>' + o.id + '</strong></td>' +
+                            '<td>' + o.customer_name + '</td>' +
+                            '<td>' + (o.selected_distributor || 'N/A') + '</td>' +
+                            '<td>' + formatLKR(o.total_amount || 0) + '</td>' +
+                            '<td><span class="status-confirmed">' + o.status + '</span></td>' +
+                            '<td>' + (o.created_at || '').substring(0, 16) + '</td>' +
+                            '</tr>';
+                    }).join('');
+                } else {
+                    body.innerHTML = '<tr><td colspan="6" class="empty-state"><p>No orders yet. Place your first order.</p></td></tr>';
+                }
+            } catch (e) {
+                document.getElementById('ordersBody').innerHTML =
+                    '<tr><td colspan="6" class="empty-state"><p>Cannot connect to Order Service.</p></td></tr>';
+            }
+        }
+    </script>
+
+</body>
+
+</html>
